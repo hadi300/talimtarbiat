@@ -1,4 +1,14 @@
-‫name: Build Android APK
+بله، چون این فایل خودش در لحظه یک پروژه کوچک اندروید (WebView) را می‌سازد و `index.html` را داخلش قرار می‌دهد، کمی طولانی است.
+
+یک نکته خیلی مهم: **کاراکتر مخفی `U+202B` (راست‌به‌چپ) که اول متن شما دیده می‌شود نباید وارد فایل شود**؛ چون ممکن است در پردازش YAML خطا بدهد.
+
+فقط این کار را بکنید:
+1. از دکمه **Copy** همین بلوک کد زیر استفاده کنید (بدون پرانتز و بدون `U+202B`).
+2. در مسیر `.github/workflows/build-apk.yml` بچسبانید و **Commit changes** بزنید.
+3. بعد به تب **Actions** بروید و منتظر بمانید تا بیلد تمام شود.
+
+```yaml
+name: Build Android APK
 
 on:
   workflow_dispatch:
@@ -147,3 +157,4 @@ jobs:
         with:
           name: talimtarbiat-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+```
