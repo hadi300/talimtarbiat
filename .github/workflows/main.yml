@@ -1,0 +1,160 @@
+بله، چون این فایل خودش در لحظه یک پروژه کوچک اندروید (WebView) را می‌سازد و `index.html` را داخلش قرار می‌دهد، کمی طولانی است.
+
+یک نکته خیلی مهم: **کاراکتر مخفی `U+202B` (راست‌به‌چپ) که اول متن شما دیده می‌شود نباید وارد فایل شود**؛ چون ممکن است در پردازش YAML خطا بدهد.
+
+فقط این کار را بکنید:
+1. از دکمه **Copy** همین بلوک کد زیر استفاده کنید (بدون پرانتز و بدون `U+202B`).
+2. در مسیر `.github/workflows/build-apk.yml` بچسبانید و **Commit changes** بزنید.
+3. بعد به تب **Actions** بروید و منتظر بمانید تا بیلد تمام شود.
+
+```yaml
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Create Android WebView wrapper project
+        run: |
+          mkdir -p app/src/main/java/com/hadi300/talimtarbiat app/src/main/res/layout app/src/main/res/values app/src/main/assets
+          cp index.html app/src/main/assets/index.html
+
+          cat << 'EOF' > settings.gradle
+          rootProject.name = "talimtarbiat"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > build.gradle
+          buildscript {
+            repositories {
+              google()
+              mavenCentral()
+            }
+            dependencies {
+              classpath "com.android.tools.build:gradle:8.5.2"
+            }
+          }
+          allprojects {
+            repositories {
+              google()
+              mavenCentral()
+            }
+          }
+          EOF
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+            id "com.android.application"
+          }
+          android {
+            namespace "com.hadi300.talimtarbiat"
+            compileSdk 34
+            defaultConfig {
+              applicationId "com.hadi300.talimtarbiat"
+              minSdk 23
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+            }
+            buildTypes {
+              release {
+                minifyEnabled false
+              }
+            }
+          }
+          dependencies {
+            implementation "androidx.appcompat:appcompat:1.7.0"
+            implementation "androidx.webkit:webkit:1.11.0"
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.CALL_PHONE" />
+            <application
+              android:label="تعلیم و تربیت"
+              android:usesCleartextTraffic="true"
+              android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+              <activity
+                android:name=".MainActivity"
+                android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <WebView xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/webview"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent" />
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/hadi300/talimtarbiat/MainActivity.java
+          package com.hadi300.talimtarbiat;
+
+          import android.content.Intent;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import androidx.appcompat.app.AppCompatActivity;
+
+          public class MainActivity extends AppCompatActivity {
+            @Override
+            protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              setContentView(R.layout.activity_main);
+              WebView webView = findViewById(R.id.webview);
+              WebSettings settings = webView.getSettings();
+              settings.setJavaScriptEnabled(true);
+              settings.setDomStorageEnabled(true);
+              settings.setAllowFileAccess(true);
+              webView.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                  if (url.startsWith("tel:") || url.startsWith("sms:")) {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    startActivity(intent);
+                    return true;
+                  }
+                  return false;
+                }
+              });
+              webView.loadUrl("file:///android_asset/index.html");
+            }
+          }
+          EOF
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: talimtarbiat-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+```
